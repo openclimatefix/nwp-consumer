@@ -71,6 +71,7 @@ class TestECMWFRealTimeS3RawRepository(unittest.TestCase):
             name: str
             filename: str
             expected: bool
+            it: dt.datetime | None = None
 
         test_it: dt.datetime = dt.datetime(2024, 10, 25, 0, tzinfo=dt.UTC)
 
@@ -100,13 +101,31 @@ class TestECMWFRealTimeS3RawRepository(unittest.TestCase):
                 filename="A2D10251200102916001",
                 expected=False,
             ),
+            TestCase(
+                name="year_rollover_step_too_large",
+                filename="A2D12280000010100001",
+                expected=False,
+                it=dt.datetime(2026, 12, 28, 0, tzinfo=dt.UTC),
+            ),
+            TestCase(
+                name="year_rollover_valid",
+                filename="A2D12310000010100001",
+                expected=True,
+                it=dt.datetime(2026, 12, 31, 0, tzinfo=dt.UTC),
+            ),
+            TestCase(
+                name="leap_day_not_in_init_year",
+                filename="A2D02270000022900001",
+                expected=False,
+                it=dt.datetime(2027, 2, 27, 0, tzinfo=dt.UTC),
+            ),
         ]
 
         for t in tests:
             with self.subTest(name=t.name):
                 result = ECMWFRealTimeS3RawRepository._wanted_file(
                     filename=t.filename,
-                    it=test_it,
+                    it=t.it or test_it,
                     max_step=max(ECMWFRealTimeS3RawRepository.model().expected_coordinates.step),
                 )
                 self.assertEqual(result, t.expected)
