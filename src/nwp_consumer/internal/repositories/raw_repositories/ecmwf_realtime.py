@@ -376,8 +376,21 @@ class ECMWFRealTimeS3RawRepository(ports.RawRepository):
             return False
         if it.strftime("%m%d%H%M") != match.group(1):
             return False
-        tt: dt.datetime = dt.datetime.strptime(
-            str(it.year) + match.group(2) + "+0000",
-            "%Y%m%d%H%M%z",
-        )
+        # The filename has no year: try the init year, then the next one
+        # (valid time is never before init time, so a rollover means year + 1).
+        # A failed parse (e.g. 29 Feb in a non-leap year) just skips that year.
+        tt: dt.datetime | None = None
+        for year in (it.year, it.year + 1):
+            try:
+                candidate = dt.datetime.strptime(
+                    str(year) + match.group(2) + "+0000",
+                    "%Y%m%d%H%M%z",
+                )
+            except ValueError:
+                continue
+            if candidate >= it:
+                tt = candidate
+                break
+        if tt is None:
+            return False
         return tt <= it + dt.timedelta(hours=max_step)
